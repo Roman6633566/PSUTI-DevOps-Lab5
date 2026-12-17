@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Сравнение площадок</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; background: #f4f4f9; }
+        h1 { color: #333; }
+        table { border-collapse: collapse; width: 100%; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        th, td { padding: 12px 15px; border: 1px solid #ddd; text-align: left; }
+        th { background-color: #007bff; color: white; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        .bar-container { width: 100%; background-color: #e0e0e0; border-radius: 4px; }
+        .bar { height: 20px; background-color: #28a745; border-radius: 4px; text-align: right; padding-right: 5px; color: white; }
+        .negative { color: #d9534f; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>Сравнение площадок по заполняемости и непроданным билетам</h1>
+    <table id="venues-table">
+        <thead>
+            <tr>
+                <th>Площадка</th>
+                <th>Квота билетов</th>
+                <th>Продано</th>
+                <th>Заполняемость</th>
+                <th>Непроданные билеты</th>
+            </tr>
+        </thead>
+        <tbody id="table-body">
+            <tr><td colspan="5">Загрузка данных...</td></tr>
+        </tbody>
+    </table>
+
+    <script>
+        async function loadData() {
+            try {
+                // Запрос к API (путь проксируется через Nginx)
+                const response = await fetch('/api/v1/analytics/events?group_by=venue');
+                if (!response.ok) throw new Error('Ошибка сети');
+                const data = await response.json();
+                const groups = data.data || [];
+                
+                const tbody = document.getElementById('table-body');
+                tbody.innerHTML = '';
+
+                groups.forEach(g => {
+                    const quota = g.ticket_quota || 0;
+                    const sold = g.sold_tickets || 0;
+                    const unsold = quota - sold;
+                    const occupancy = g.occupancy_percent || 0;
+
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${g.group_label || '—'}</td>
+                        <td>${quota}</td>
+                        <td>${sold}</td>
+                        <td>
+                            <div class="bar-container">
+                                <div class="bar" style="width: ${Math.min(occupancy, 100)}%;">${occupancy.toFixed(1)}%</div>
+                            </div>
+                        </td>
+                        <td class="${unsold > 0 ? 'negative' : ''}">${unsold}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (err) {
+                document.getElementById('table-body').innerHTML = `<tr><td colspan="5" style="color:red;">Ошибка загрузки: ${err.message}</td></tr>`;
+            }
+        }
+        loadData();
+    </script>
+</body>
+</html>
